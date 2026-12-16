@@ -877,7 +877,18 @@ async function execute(steps, localOnly, resolveStep) {
       );
     }
     if (a === "scroll") {
-      await check();
+      const point = await check();
+      if (
+        !localOnly &&
+        windowDisplay &&
+        !(
+          point.x >= bounds.x &&
+          point.x < bounds.x + bounds.width &&
+          point.y >= bounds.y &&
+          point.y < bounds.y + bounds.height
+        )
+      )
+        throw Error(tr("Display changed. Ask again."));
       await driver.scroll(s.dy);
     }
     if (a === "press") {
@@ -994,8 +1005,20 @@ function connect() {
     shortcuts,
     workflow: (text) =>
       isWorkflow(text) ? runWorkflow(text, true) : undefined,
-    observe: (frame, share = true) =>
-      guard.observe(frame, share && config.shareControls === true),
+    observe: async (frame, share = true) => {
+      const pinned = windowDisplay;
+      const { signal } = guard;
+      const hints = await guard.observe(
+        frame,
+        share && config.shareControls === true,
+      );
+      if (pinned) {
+        signal.throwIfAborted();
+        if (pinned !== windowDisplay) throw Error("Cancelled");
+        pinned.check();
+      }
+      return hints;
+    },
     point: (text) => guard.point(text, config.language),
     partial: (text) => ui("partial", text),
     numbers: (text) => {
@@ -1295,6 +1318,15 @@ ipcMain.on("command", async (event, input) => {
     // Only grant a release window to Enter already held at submission.
     // A button submit or a later keypress must use the normal input guard.
     const enterHeld = driver.enterHeld?.();
+    const follow =
+      !saved &&
+      !step &&
+      process.platform === "win32" &&
+      config.followWindow === true &&
+      !voice &&
+      !liveModels[provider()] &&
+      !["minicpm", "api"].includes(provider());
+    const intended = follow && (bar.isFocused() ? previous : driver.active());
     // Wayland has no local control map. Don't open GNOME's screen-sharing
     // dialog just to report that a number command has no matching control.
     if (command === undefined || !compositor) await release();
@@ -1322,6 +1354,11 @@ ipcMain.on("command", async (event, input) => {
         finish(result || tr("Done"));
       }
     } else {
+      if (
+        follow &&
+        (!intended || bar.isFocused() || driver.active() !== intended)
+      )
+        throw Error(tr("Display changed. Ask again."));
       if (target) {
         arm();
         status(tr("Looking…"));
@@ -1336,16 +1373,11 @@ ipcMain.on("command", async (event, input) => {
         ui("setup", input);
         return;
       }
-      if (
-        process.platform === "win32" &&
-        config.followWindow === true &&
-        !voice &&
-        !liveModels[provider()] &&
-        !["minicpm", "api"].includes(provider())
-      ) {
+      if (follow) {
         windowDisplay = pinWindowDisplay(
           screen,
           driver,
+          intended,
           () => bar.isFocused(),
           tr("Display changed. Ask again."),
         );

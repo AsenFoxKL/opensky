@@ -21,8 +21,7 @@ function displayForWindow(screen, rect) {
   return best;
 }
 
-function pinWindowDisplay(screen, driver, focused, message) {
-  const window = driver.active();
+function pinWindowDisplay(screen, driver, window, focused, message) {
   let pinned;
   function check() {
     if (!window || focused() || window !== driver.active())

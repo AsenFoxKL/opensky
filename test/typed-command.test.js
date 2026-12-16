@@ -1,9 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
+const { readFileSync } = require("node:fs");
+const { createRequire } = require("node:module");
+const { dirname } = require("node:path");
+const { compileFunction } = require("node:vm");
 const { setImmediate: tick } = require("node:timers/promises");
 
-function loadCommand(t, Client, driver = {}, cursor) {
+function loadCommand(t, Client, driver = {}, cursor, desktop) {
   const ipcMain = new EventEmitter();
   ipcMain.handle = () => {};
   // Load the real command handler with no desktop, credentials, or provider.
@@ -20,25 +24,207 @@ function loadCommand(t, Client, driver = {}, cursor) {
     ipcMain,
     app: { requestSingleInstanceLock: () => false, quit() {}, on() {} },
     globalShortcut: { isRegistered: () => true, unregister() {} },
-    screen: { getCursorScreenPoint: cursor },
+    screen: { getCursorScreenPoint: cursor, ...desktop?.screen },
   });
   stub("../app/updates", { Updates: class {} });
   stub("../app/native", driver);
   stub("../app/linux", { linux: () => driver });
-  stub("../app/controls/platform", { platformAccess: () => ({ close() {} }) });
+  stub("../app/controls/platform", {
+    platformAccess: () => ({ close() {}, run: desktop?.snapshot }),
+  });
   stub("../app/providers", {
     takeProviderEnvironment: () => ({}),
     availableKey: () => "chatgpt",
     readKey: () => "",
     modelSettings: () => ({}),
+    liveModels: {},
   });
   stub("../app/codex", { Subscription: Client });
   const main = require.resolve("../app/main");
   t.after(() => delete require.cache[main]);
-  require("../app/main");
+  if (desktop) {
+    const load = compileFunction(
+      `${readFileSync(main, "utf8")}\nbar = desktop.bar; previous = desktop.previous;
+       config = { followWindow: true, shareControls: true };
+       visibility = { park: () => false, restore() {} };`,
+      ["require", "__dirname", "process", "desktop"],
+      { filename: main },
+    );
+    desktop.ipc = ipcMain;
+    t.after(() => ipcMain.emit("stop"));
+    load(
+      createRequire(main),
+      dirname(main),
+      { platform: "win32", env: {}, argv: [] },
+      desktop,
+    );
+  } else require("../app/main");
   const [command] = ipcMain.listeners("command");
   return command;
 }
+
+function pinnedCommand(context, options = {}) {
+  const primary = { id: 1, bounds: { x: 0, y: 0, width: 800, height: 600 } };
+  const left = { id: 2, bounds: { x: -800, y: 0, width: 800, height: 600 } };
+  let focused = true;
+  const state = {
+    previous: 10,
+    active: 10,
+    cursor: options.cursor ?? { x: 100, y: 100 },
+    captures: 0,
+    requests: 0,
+    scrolls: [],
+    errors: [],
+    snapshot: options.snapshot ?? (async () => null),
+    screen: {
+      getPrimaryDisplay: () => primary,
+      getAllDisplays: () => [primary, left],
+      dipToScreenRect: (_, bounds) => bounds,
+      dipToScreenPoint: (point) => point,
+    },
+    bar: {
+      isDestroyed: () => false,
+      isFocused: () => focused,
+      blur: () => {
+        focused = false;
+      },
+      webContents: {
+        send(_, name, data) {
+          if (name === "status") state.errors.push(data);
+          if (name === "media") {
+            state.captures++;
+            state.ipc.emit("result", null, data.id, "frame");
+          }
+        },
+      },
+    },
+  };
+  const driver = {
+    active: () => state.active,
+    focus: (handle) => {
+      state.active = options.restore ?? handle;
+    },
+    windowBounds: () => left.bounds,
+    typing: () => false,
+    move: (point) => {
+      state.cursor = point;
+    },
+    scroll: () => state.scrolls.push(state.cursor),
+  };
+  class Client {
+    constructor(_, callbacks) {
+      this.callbacks = callbacks;
+      state.cancel = callbacks.cancel;
+    }
+    async ask() {
+      if (options.scroll)
+        return this.callbacks.act([
+          { action: "scroll", dy: 120, ...options.scroll },
+        ]);
+      const frame = await this.callbacks.frame();
+      await this.callbacks.observe(frame);
+      state.requests++;
+    }
+    fail(message) {
+      state.errors.push(message);
+    }
+    close() {}
+  }
+  const command = loadCommand(
+    context,
+    Client,
+    driver,
+    () => state.cursor,
+    state,
+  );
+  state.run = (text = "Describe this picture") => command(null, text);
+  return state;
+}
+
+test("failed focus restoration cannot share the replacement window", async (context) => {
+  const state = pinnedCommand(context, { restore: 11 });
+  await state.run();
+  assert.match(state.errors.at(-1), /Display changed/);
+  assert.equal(state.captures, 0);
+  assert.equal(state.requests, 0);
+});
+
+test("a focus switch during local pointing cannot start model fallback", async (context) => {
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const state = pinnedCommand(context, {
+    snapshot: () => {
+      started.resolve();
+      return pending.promise;
+    },
+  });
+  const run = state.run("Point to the search button.");
+  await started.promise;
+  state.active = 11;
+  pending.resolve(null);
+  await run;
+  assert.match(state.errors.at(-1), /Display changed/);
+  assert.equal(state.captures, 0);
+  assert.equal(state.requests, 0);
+});
+
+for (const outcome of ["switch", "cancel", "same window"]) {
+  test(`control lookup before sending a pinned frame: ${outcome}`, async (context) => {
+    const pending = Promise.withResolvers();
+    const started = Promise.withResolvers();
+    const state = pinnedCommand(context, {
+      snapshot: () => {
+        started.resolve();
+        return pending.promise;
+      },
+    });
+    const run = state.run();
+    await started.promise;
+    if (outcome === "switch") state.active = 11;
+    if (outcome === "cancel") state.cancel();
+    pending.resolve({
+      window: String(state.active),
+      controls: [
+        {
+          id: "item",
+          name: "Search",
+          role: "button",
+          x: -400,
+          y: 100,
+          width: 40,
+          height: 30,
+        },
+      ],
+    });
+    await run;
+    assert.equal(state.captures, 1);
+    assert.equal(state.requests, outcome === "same window" ? 1 : 0);
+    if (outcome === "switch")
+      assert.match(state.errors.at(-1), /Display changed/);
+  });
+}
+
+test("pinned scrolls check the final pointer; local shortcuts stay local", async (context) => {
+  const outside = pinnedCommand(context, {
+    scroll: {},
+    cursor: { x: 0, y: 100 },
+  });
+  await outside.run();
+  assert.match(outside.errors.at(-1), /Display changed/);
+  assert.deepEqual(outside.scrolls, []);
+  const inside = pinnedCommand(context, {
+    scroll: {},
+    cursor: { x: -800, y: 0 },
+  });
+  await inside.run();
+  assert.deepEqual(inside.scrolls, [{ x: -800, y: 0 }]);
+  const moved = pinnedCommand(context, { scroll: { x: 500, y: 500 } });
+  await moved.run();
+  assert.deepEqual(moved.scrolls, [{ x: -400, y: 300 }]);
+  const local = pinnedCommand(context);
+  await local.run("scroll down");
+  assert.deepEqual(local.scrolls, [{ x: 100, y: 100 }]);
+});
 
 test("a late typed command failure cannot stop its replacement", async (t) => {
   const attempts = [];

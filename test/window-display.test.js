@@ -31,7 +31,13 @@ function fixture() {
     screen,
     state,
     pin: () =>
-      pinWindowDisplay(screen, driver, () => state.focused, "Display changed"),
+      pinWindowDisplay(
+        screen,
+        driver,
+        state.active,
+        () => state.focused,
+        "Display changed",
+      ),
   };
 }
 
