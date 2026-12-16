@@ -114,6 +114,7 @@ function windows() {
   );
   const send = lib.func("uint32_t SendInput(uint32_t, const void *, int)");
   const active = lib.func("void *GetForegroundWindow()");
+  const owner = lib.func("uint32_t GetWindowThreadProcessId(void *, void *)");
   const rect = lib.func("int GetWindowRect(void *, void *)");
   const minimized = lib.func("int IsIconic(void *)");
   const focus = lib.func("int SetForegroundWindow(void *)");
@@ -133,6 +134,10 @@ function windows() {
   }
   return {
     active,
+    windowOwner(window) {
+      const pid = Buffer.alloc(4);
+      return owner(window, pid) && pid.readUInt32LE();
+    },
     windowBounds(window) {
       const buffer = Buffer.alloc(16);
       if (!window || minimized(window) || !rect(window, buffer)) return;

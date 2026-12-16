@@ -26,7 +26,11 @@ function fixture() {
         ? { x: -1500, y: 0, width: 1500, height: 1200 }
         : bounds,
   };
-  const driver = { active: () => state.active, windowBounds: () => state.rect };
+  const driver = {
+    active: () => state.active,
+    windowBounds: () => state.rect,
+    windowOwner: () => state.owner ?? 42,
+  };
   return {
     screen,
     state,
@@ -76,6 +80,7 @@ test("a lone virtual display may have a single anonymous source, not a conflicti
 test("a pinned request cannot follow focus, disconnection or a display change mid-command", () => {
   for (const change of [
     { active: 10 },
+    { owner: 43 },
     { focused: true },
     { rect: null },
     { rect: primary.bounds },

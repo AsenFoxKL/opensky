@@ -46,6 +46,7 @@ function loadCommand(t, Client, driver = {}, cursor, desktop) {
     const load = compileFunction(
       `${readFileSync(main, "utf8")}\nbar = desktop.bar; previous = desktop.previous;
        config = { followWindow: true, shareControls: true };
+       desktop.controlMap = () => guard.observation?.map;
        visibility = { park: () => false, restore() {} };`,
       ["require", "__dirname", "process", "desktop"],
       { filename: main },
@@ -101,6 +102,7 @@ function pinnedCommand(context, options = {}) {
   };
   const driver = {
     active: () => state.active,
+    windowOwner: () => state.owner ?? 42,
     focus: (handle) => {
       state.active = options.restore ?? handle;
     },
@@ -122,7 +124,8 @@ function pinnedCommand(context, options = {}) {
           { action: "scroll", dy: 120, ...options.scroll },
         ]);
       const frame = await this.callbacks.frame();
-      await this.callbacks.observe(frame);
+      state.hints = await this.callbacks.observe(frame);
+      state.controls = await state.controlMap();
       state.requests++;
     }
     fail(message) {
@@ -168,7 +171,7 @@ test("a focus switch during local pointing cannot start model fallback", async (
   assert.equal(state.requests, 0);
 });
 
-for (const outcome of ["switch", "cancel", "same window"]) {
+for (const outcome of ["switch", "cancel", "same window", "A-B-A", "reused"]) {
   test(`control lookup before sending a pinned frame: ${outcome}`, async (context) => {
     const pending = Promise.withResolvers();
     const started = Promise.withResolvers();
@@ -182,8 +185,11 @@ for (const outcome of ["switch", "cancel", "same window"]) {
     await started.promise;
     if (outcome === "switch") state.active = 11;
     if (outcome === "cancel") state.cancel();
-    pending.resolve({
-      window: String(state.active),
+    if (outcome === "A-B-A") state.active = 11;
+    const snapshot = {
+      window: "local-token",
+      handle: String(state.active),
+      owner: outcome === "reused" ? 43 : 42,
       controls: [
         {
           id: "item",
@@ -195,10 +201,21 @@ for (const outcome of ["switch", "cancel", "same window"]) {
           height: 30,
         },
       ],
-    });
+    };
+    if (outcome === "A-B-A") state.active = 10;
+    pending.resolve(snapshot);
     await run;
     assert.equal(state.captures, 1);
-    assert.equal(state.requests, outcome === "same window" ? 1 : 0);
+    const stopped = outcome === "switch" || outcome === "cancel";
+    assert.equal(state.requests, stopped ? 0 : 1);
+    if (outcome === "same window") {
+      assert.match(state.hints, /Search/);
+      assert.doesNotMatch(state.hints, /local-token/);
+      assert.equal(state.controls.length, 1);
+    } else if (!stopped) {
+      assert.equal(state.hints, "");
+      assert.deepEqual(state.controls, []);
+    }
     if (outcome === "switch")
       assert.match(state.errors.at(-1), /Display changed/);
   });

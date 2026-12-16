@@ -195,6 +195,7 @@ const shared = () => {
 const apiKey = () => readKey(provider(), config, safeStorage, providerEnv);
 const guard = new Guard({
   access: platformAccess(),
+  pinnedWindow: () => windowDisplay?.identity,
   bounds: () => {
     if (
       compositor ||

@@ -22,9 +22,15 @@ function displayForWindow(screen, rect) {
 }
 
 function pinWindowDisplay(screen, driver, window, focused, message) {
+  const owner = window && driver.windowOwner(window);
+  if (!owner) throw Error(message);
   let pinned;
   function check() {
-    if (!window || focused() || window !== driver.active())
+    if (
+      focused() ||
+      window !== driver.active() ||
+      driver.windowOwner(window) !== owner
+    )
       throw Error(message);
     const display = displayForWindow(screen, driver.windowBounds(window));
     if (!display || display.id === -1 || display.id === -10)
@@ -41,6 +47,7 @@ function pinWindowDisplay(screen, driver, window, focused, message) {
   }
   check();
   return {
+    identity: { handle: String(window), owner },
     check,
     source(sources) {
       const id = String(check().id);
