@@ -22,23 +22,23 @@
 
 ## 下載
 
-[Opensky 0.7.0](https://github.com/saadkamal/opensky/releases/tag/v0.7.0) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.7.0/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+[Opensky 0.8.0](https://github.com/saadkamal/opensky/releases/tag/v0.8.0) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.8.0/SHA256SUMS) · [Linux / Omarchy](../linux.md)
 
-0.7.0 安裝版支援中文指令與回覆，介面僅提供英文和韓文。如需繁體或簡體中文介面，請[從最新原始碼建置](#build-from-source)。Opensky 會依照系統的語言偏好設定顯示介面。
+0.8.0 安裝版支援繁體中文、簡體中文、英文和韓文介面。Opensky 會依照系統的語言偏好設定顯示介面。
 
-**Windows 0.7.0** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
+**Windows 0.8.0** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
 
 從 **Settings → Preferences → Check for Updates** 或系統匣檢查更新。需要時可開啟 **Check GitHub daily for updates**。Mac 和 Linux AppImage 可在應用程式內安裝更新，`tar.gz` 須手動更新。
 
 | OS | 下載 | 安裝 |
 | --- | --- | --- |
-| macOS · Apple Silicon · 0.7.0 | [DMG](https://github.com/saadkamal/opensky/releases/download/v0.7.0/Opensky-0.7.0-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.7.0/Opensky-0.7.0-mac-arm64.zip) | 開啟 DMG，將 Opensky 拖曳至「應用程式」（**Applications**）。 |
-| Windows · x64 · 0.7.0 | [Setup EXE](https://github.com/saadkamal/opensky/releases/download/v0.7.0/Opensky-0.7.0-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.7.0/Opensky-0.7.0-win-x64.zip) | 執行安裝程式。使用 ZIP 時，先解壓縮整個資料夾，再開啟 `Opensky.exe`。 |
-| Linux · x64 · 0.7.0 | [AppImage](https://github.com/saadkamal/opensky/releases/download/v0.7.0/Opensky-0.7.0-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.7.0/Opensky-0.7.0-linux-x64.tar.gz) | 使用 AppImage 時請執行 `chmod +x Opensky-0.7.0-linux-x64.AppImage && ./Opensky-0.7.0-linux-x64.AppImage`. **tar.gz** · 安裝[桌面工具](../linux.md)，解壓縮後在資料夾內執行 `./opensky`。 |
+| macOS · Apple Silicon · 0.8.0 | [DMG](https://github.com/saadkamal/opensky/releases/download/v0.8.0/Opensky-0.8.0-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.8.0/Opensky-0.8.0-mac-arm64.zip) | 開啟 DMG，將 Opensky 拖曳至「應用程式」（**Applications**）。 |
+| Windows · x64 · 0.8.0 | [Setup EXE](https://github.com/saadkamal/opensky/releases/download/v0.8.0/Opensky-0.8.0-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.8.0/Opensky-0.8.0-win-x64.zip) | 執行安裝程式。使用 ZIP 時，先解壓縮整個資料夾，再開啟 `Opensky.exe`。 |
+| Linux · x64 · 0.8.0 | [AppImage](https://github.com/saadkamal/opensky/releases/download/v0.8.0/Opensky-0.8.0-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.8.0/Opensky-0.8.0-linux-x64.tar.gz) | 使用 AppImage 時請執行 `chmod +x Opensky-0.8.0-linux-x64.AppImage && ./Opensky-0.8.0-linux-x64.AppImage`. **tar.gz** · 安裝[桌面工具](../linux.md)，解壓縮後在資料夾內執行 `./opensky`。 |
 
 Mac 與 Windows 下載檔均已簽署，Apple 也已對 Mac 應用程式及磁碟映像檔完成公證。X11 使用 `xdotool`。使用 Omarchy / Hyprland 時，請只啟用一台顯示器。
 
-[GNOME / Wayland · 從原始碼建置](../linux.md#gnome-on-wayland)
+[GNOME / Wayland](../linux.md#gnome-on-wayland)
 
 ## 用語音購物
 
@@ -114,11 +114,16 @@ Mac 與 Windows 下載檔均已簽署，Apple 也已對 Mac 應用程式及磁�
 | OpenAI API · Realtime | 預設 `gpt-realtime-2.1`，短指令也可試試 mini。開口時傳送一張截圖，停頓時若畫面有變，再傳送一張。費用與 ChatGPT 分開計算。 | [OpenAI API](https://platform.openai.com/api-keys) |
 | Vercel AI Gateway | 傳送文字及必要的螢幕畫面。預設為單價較高的 `google/gemini-4-neon-fast`，可選擇支援影像與工具呼叫的模型或自訂 `provider/model`。Whisper 在本機轉錄語音，Vercel 和模型供應商會收到轉錄文字及畫面。 | [AI Gateway](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys) |
 | OpenRouter API | 有提供時預設使用 `google/gemini-4-neon`。請選支援影像與工具呼叫的模型。語音要有 **Voice** 標記。 | [OpenRouter](https://openrouter.ai/settings/keys) · [Models](https://openrouter.ai/models) |
+| [OpenAI-compatible API](../screenshots/custom.png) · 0.7.0 | 連接自己的 Chat Completions 伺服器。請選擇支援影像輸入與工具呼叫的模型。 | [伺服器會收到哪些資料](../../SECURITY.md#custom-gateways) |
 | Ollama | `qwen3-vl:2b-instruct` · Whisper | [Ollama](../local.md#ollama) |
 | MonstarX Studio | Whisper · `127.0.0.1:8080` | [MonstarX Studio](../local.md#monstarx-studio) |
 | MiniCPM Live | MiniCPM-o 4.5 · `127.0.0.1:9060` | [MiniCPM Live](../local.md#minicpm-live) |
 
 以 **Sign in** 或 `codex login` 登入 ChatGPT。Opensky 讓 Codex 保持就緒。某些模型的 **Fast** 或 **Ultrafast** 可將判定指令結束的停頓從 360 ms 縮為 260 ms，也可能增加額度用量。常在句中停頓時可用 **Use Codex settings**。連線失敗時不會改用付費 API。可在設定貼金鑰，或在啟動前設定 `GEMINI_API_KEY`、`OPENROUTER_API_KEY`、`AI_GATEWAY_API_KEY`、`OPENAI_API_KEY`。OpenRouter 的兩種連線共用一把金鑰。切換供應商會關閉自動聆聽。
+
+**自訂模型伺服器。** 在 **Settings → Connection** 選擇 **OpenAI-compatible API**（相容於 OpenAI 的 API）。在 **Base URL** 填入伺服器的基底網址，例如 `https://gateway.example.com/v1`。Opensky 會自動加上 `/chat/completions`。在 **Model** 填入伺服器提供的模型 ID。若伺服器允許匿名存取，**API key** 可留空。
+
+只連接你信任的伺服器，它會收到請求內容及必要的螢幕截圖。遠端連線請使用 HTTPS。本機伺服器可用 `http://127.0.0.1:8080/v1`，請依實際設定調整連接埠。若要使用語音，請啟動[本機 Whisper](../local.md#add-voice-with-whisper)，再按 **Refresh**。
 
 <a id="local"></a>
 

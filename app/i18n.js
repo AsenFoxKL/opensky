@@ -14,6 +14,8 @@ const korean = {
   "Wayland · Local commands only": "Wayland · 로컬 명령만 사용",
   "Focus a window before opening Opensky.":
     "Opensky를 열기 전에 대상 창을 선택하세요.",
+  "Paused · Focus the intended window and try voice again.":
+    "일시 정지됨 · 대상 창을 선택하고 음성 입력을 다시 시도하세요.",
   "Use one active display on niri or Sway.":
     "niri 또는 Sway에서는 디스플레이 하나만 활성화하세요.",
   "Check your niri or Sway session.": "niri 또는 Sway 세션을 확인하세요.",
@@ -22,6 +24,8 @@ const korean = {
     "활성 창에서 일치하는 컨트롤을 찾지 못했습니다.",
   "No visible change. Check the result before continuing.":
     "화면에 변화가 없습니다. 계속하기 전에 결과를 확인하세요.",
+  "No visible change near the click. Check the result before continuing.":
+    "클릭한 위치 주변에 눈에 띄는 변화가 없습니다. 계속하기 전에 결과를 확인하세요.",
   "Display changed. Ask again.":
     "디스플레이가 변경되었습니다. 다시 요청해 주세요.",
   Marked: "표시됨",
@@ -43,6 +47,8 @@ const korean = {
     "Opensky는 기기에서 대상을 확인합니다. 이 옵션을 켜면 화면 요청과 함께 활성 창의 컨트롤 이름과 위치도 보냅니다. 화면에 보이지 않는 개인 정보가 포함될 수 있습니다.",
   "Review this action": "작업 확인",
   "Waiting for approval": "승인 대기 중",
+  "Connection changed. Action approval was reset to {mode}. You can change it in Settings.":
+    "연결이 변경되어 작업 승인 설정이 초기화되었습니다. 현재 설정: {mode}. 설정에서 변경할 수 있습니다.",
   "Check the active app before continuing.":
     "계속하기 전에 활성 앱을 확인하세요.",
   "Allow once": "한 번 허용",
@@ -212,7 +218,7 @@ const korean = {
   "How should Opensky work with you?": "Opensky가 어떻게 작업하면 좋을까요?",
   "Slower mouse movement": "마우스를 천천히 움직이기",
   "Action approval": "작업 승인",
-  "Ask for every action": "모든 작업 전에 확인",
+  "Ask for sensitive actions": "민감한 작업 전에 확인",
   "Ask for clicks only": "클릭만 확인",
   "Never ask": "묻지 않음",
   "“Ask for clicks only” and “Never ask” let the model type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never ask” also allows clicks. Numbered selections always require approval.":
@@ -229,10 +235,10 @@ const korean = {
     "Codex 로그인과 ChatGPT 요금제의 사용 한도를 이용합니다. 일부 화면 이미지와 음성 클립이 ChatGPT로 전송됩니다.",
   "OpenAI bills Realtime separately from ChatGPT. While listening, audio streams to OpenAI along with selected screen images.":
     "OpenAI Realtime은 ChatGPT 구독과 별도로 과금됩니다. 듣는 동안 마이크 음성과 일부 화면 이미지가 OpenAI로 전송됩니다.",
-  "While listening, Google receives mic audio and your primary screen at up to 1 frame/sec, even during silence. Free-tier data may be used to improve Google products.":
-    "듣는 동안에는 아무 말도 하지 않아도 마이크 음성과 주 화면이 초당 최대 1프레임으로 Google에 전송됩니다. 무료 요금제의 데이터는 Google 제품 개선에 사용될 수 있습니다.",
-  "While listening, OpenRouter and Google receive mic audio and your primary screen at up to 1 frame/sec, even during silence. Uses your OpenRouter key and credits. Realtime is in alpha.":
-    "듣는 동안에는 아무 말도 하지 않아도 마이크 음성과 주 화면이 초당 최대 1프레임으로 OpenRouter와 Google에 전송됩니다. OpenRouter 키와 크레딧을 사용하며, 실시간 기능은 알파 단계입니다.",
+  "While listening, Google receives mic audio and your primary screen at up to 1 frame/sec, even during silence. Free-tier data may be used to improve Google products. Replies appear as text in the bar and aren’t read aloud.":
+    "듣는 동안에는 아무 말도 하지 않아도 마이크 음성과 주 화면이 초당 최대 1프레임으로 Google에 전송됩니다. 무료 요금제의 데이터는 Google 제품 개선에 사용될 수 있습니다. 답변은 명령 막대에 텍스트로 표시되며 음성으로 재생되지 않습니다.",
+  "While listening, OpenRouter and Google receive mic audio and your primary screen at up to 1 frame/sec, even during silence. Uses your OpenRouter key and credits. Realtime is in alpha. Replies appear as text in the bar and aren’t read aloud.":
+    "듣는 동안에는 아무 말도 하지 않아도 마이크 음성과 주 화면이 초당 최대 1프레임으로 OpenRouter와 Google에 전송됩니다. OpenRouter 키와 크레딧을 사용하며, 실시간 기능은 알파 단계입니다. 답변은 명령 막대에 텍스트로 표시되며 음성으로 재생되지 않습니다.",
   "Gemini 4 Neon Fast uses Vercel’s higher-priced Fast tier. Vercel and the model provider receive prompts and screenshots on demand. Voice uses local Whisper.":
     "Gemini 4 Neon Fast는 요금이 더 높은 Vercel Fast 등급을 사용합니다. 요청 시 프롬프트와 화면 캡처가 Vercel과 모델 제공업체에 전송됩니다. 음성은 로컬 Whisper에서 처리합니다.",
   "DeepSeek receives prompts and screenshots on demand. Thinking is off for faster, steadier clicks. Voice uses local Whisper.":
@@ -277,6 +283,14 @@ const korean = {
   "Checking local Whisper…": "로컬 Whisper 확인 중…",
   "Loading vision models…": "비전 모델 불러오는 중…",
   "Whisper ready": "Whisper 준비됨",
+  "Whisper ready. Press the microphone to start.":
+    "Whisper가 준비되었습니다. 마이크를 눌러 시작하세요.",
+  "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
+    "{url}의 whisper-server 응답 시간이 초과되었습니다. 모델이 로드되면 새로고침하세요.",
+  "Cannot reach whisper-server at {url}. Start it on this computer. You can still type.":
+    "{url}의 whisper-server에 연결할 수 없습니다. 이 컴퓨터에서 서버를 시작하세요. 텍스트 입력은 계속 사용할 수 있습니다.",
+  "The service at {url} did not report ready. Check the whisper-server port and model.":
+    "{url}의 서비스가 준비 상태를 보고하지 않았습니다. whisper-server 포트와 모델을 확인하세요.",
   "Whisper ready · Voice enabled": "Whisper 준비됨 · 음성 사용 가능",
   "Text only · Start Whisper to use voice":
     "텍스트만 사용 가능 · 음성을 사용하려면 Whisper를 시작하세요",
@@ -395,6 +409,8 @@ const simplifiedChinese = {
   "Wayland · Local commands only": "Wayland · 仅限本地命令",
   "Focus a window before opening Opensky.":
     "打开 Opensky 前，请先选中目标窗口。",
+  "Paused · Focus the intended window and try voice again.":
+    "已暂停 · 请选中目标窗口，再次尝试语音输入。",
   "Use one active display on niri or Sway.":
     "在 niri 或 Sway 中，请只启用一台显示器。",
   "Check your niri or Sway session.": "请检查 niri 或 Sway 会话。",
@@ -403,6 +419,8 @@ const simplifiedChinese = {
     "在当前窗口中找不到匹配的控件。",
   "No visible change. Check the result before continuing.":
     "画面没有明显变化。请确认操作结果后再继续。",
+  "No visible change near the click. Check the result before continuing.":
+    "点击位置附近没有明显变化。请先核对结果再继续。",
   "Display changed. Ask again.": "显示设置已更改。请重新发出指令。",
   Marked: "已标记",
   "Say or type “click 1” or “hide numbers”.":
@@ -422,6 +440,8 @@ const simplifiedChinese = {
     "Opensky 会在本机核对操作目标。开启后，请求模型分析屏幕时还会发送当前窗口中的控件标签和位置。标签可能包含屏幕上看不到的私密文本。",
   "Review this action": "确认此操作",
   "Waiting for approval": "正在等待批准",
+  "Connection changed. Action approval was reset to {mode}. You can change it in Settings.":
+    "连接已更改，操作审批已恢复为“{mode}”。可在设置中重新选择。",
   "Check the active app before continuing.": "继续前请确认当前应用。",
   "Allow once": "仅允许一次",
   "Check the active app before continuing. Esc cancels.":
@@ -579,7 +599,7 @@ const simplifiedChinese = {
   "How should Opensky work with you?": "希望 Opensky 如何配合你工作？",
   "Slower mouse movement": "减慢鼠标移动速度",
   "Action approval": "操作审批",
-  "Ask for every action": "每次操作前询问",
+  "Ask for sensitive actions": "敏感操作前询问",
   "Ask for clicks only": "仅点击前询问",
   "Never ask": "从不询问",
   "“Ask for clicks only” and “Never ask” let the model type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never ask” also allows clicks. Numbered selections always require approval.":
@@ -596,10 +616,10 @@ const simplifiedChinese = {
     "使用你的 Codex 登录信息，受 ChatGPT 套餐额度限制。选取的屏幕画面和语音片段会发送给 ChatGPT。",
   "OpenAI bills Realtime separately from ChatGPT. While listening, audio streams to OpenAI along with selected screen images.":
     "OpenAI 对 Realtime 单独计费，费用不含在 ChatGPT 套餐内。监听期间，音频会实时传输给 OpenAI，同时发送选取的屏幕画面。",
-  "While listening, Google receives mic audio and your primary screen at up to 1 frame/sec, even during silence. Free-tier data may be used to improve Google products.":
-    "监听期间，即使你没有说话，Google 也会接收麦克风音频和主屏幕画面（每秒最多 1 帧）。免费方案的数据可能用于改进 Google 产品。",
-  "While listening, OpenRouter and Google receive mic audio and your primary screen at up to 1 frame/sec, even during silence. Uses your OpenRouter key and credits. Realtime is in alpha.":
-    "监听期间，即使你没有说话，OpenRouter 和 Google 也会接收麦克风音频和主屏幕画面（每秒最多 1 帧）。使用你的 OpenRouter 密钥和额度。Realtime 仍处于 Alpha 测试阶段。",
+  "While listening, Google receives mic audio and your primary screen at up to 1 frame/sec, even during silence. Free-tier data may be used to improve Google products. Replies appear as text in the bar and aren’t read aloud.":
+    "监听期间，即使你没有说话，Google 也会接收麦克风音频和主屏幕画面（每秒最多 1 帧）。免费方案的数据可能用于改进 Google 产品。回复以文字显示在指令栏中，Opensky 不会朗读。",
+  "While listening, OpenRouter and Google receive mic audio and your primary screen at up to 1 frame/sec, even during silence. Uses your OpenRouter key and credits. Realtime is in alpha. Replies appear as text in the bar and aren’t read aloud.":
+    "监听期间，即使你没有说话，OpenRouter 和 Google 也会接收麦克风音频和主屏幕画面（每秒最多 1 帧）。使用你的 OpenRouter 密钥和额度。Realtime 仍处于 Alpha 测试阶段。回复以文字显示在指令栏中，Opensky 不会朗读。",
   "Gemini 4 Neon Fast uses Vercel’s higher-priced Fast tier. Vercel and the model provider receive prompts and screenshots on demand. Voice uses local Whisper.":
     "Gemini 4 Neon Fast 使用 Vercel 收费较高的 Fast 档位。提示词和截图会按需发送给 Vercel 和模型提供商。语音由本地 Whisper 处理。",
   "DeepSeek receives prompts and screenshots on demand. Thinking is off for faster, steadier clicks. Voice uses local Whisper.":
@@ -644,6 +664,14 @@ const simplifiedChinese = {
   "Checking local Whisper…": "正在检查本地 Whisper…",
   "Loading vision models…": "正在加载视觉模型…",
   "Whisper ready": "Whisper 已就绪",
+  "Whisper ready. Press the microphone to start.":
+    "Whisper 已就绪。点击麦克风开始说话。",
+  "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
+    "本机 whisper-server（{url}）响应超时。请等待模型加载完成后再刷新。",
+  "Cannot reach whisper-server at {url}. Start it on this computer. You can still type.":
+    "无法连接本机的 whisper-server（{url}）。请先在这台电脑上启动服务。仍可输入文字。",
+  "The service at {url} did not report ready. Check the whisper-server port and model.":
+    "本机服务（{url}）未报告就绪状态。请检查 whisper-server 的端口和模型。",
   "Whisper ready · Voice enabled": "Whisper 已就绪 · 已启用语音",
   "Text only · Start Whisper to use voice":
     "仅限文字 · 启动 Whisper 以使用语音",
@@ -857,6 +885,8 @@ const traditionalChinese = {
   "Wayland · Local commands only": "Wayland · 僅限本機指令",
   "Focus a window before opening Opensky.":
     "開啟 Opensky 前，請先選取目標視窗。",
+  "Paused · Focus the intended window and try voice again.":
+    "已暫停 · 請選取目標視窗，再次嘗試語音輸入。",
   "Use one active display on niri or Sway.":
     "在 niri 或 Sway 中，請只啟用一台顯示器。",
   "Check your niri or Sway session.": "請檢查 niri 或 Sway 工作階段。",
@@ -865,6 +895,8 @@ const traditionalChinese = {
     "在目前的視窗中找不到相符的控制項。",
   "No visible change. Check the result before continuing.":
     "畫面沒有明顯變化。請確認操作結果後再繼續。",
+  "No visible change near the click. Check the result before continuing.":
+    "點擊位置附近沒有明顯變化。請先確認結果再繼續。",
   "Display changed. Ask again.": "顯示設定已變更。請重新下達指令。",
   Marked: "已標記",
   "Say or type “click 1” or “hide numbers”.":
@@ -884,6 +916,8 @@ const traditionalChinese = {
     "Opensky 會在本機核對操作目標。開啟後，要求模型分析螢幕時也會傳送目前視窗中的控制項標籤和位置。標籤可能包含螢幕上看不到的私人文字。",
   "Review this action": "確認此操作",
   "Waiting for approval": "正在等候核准",
+  "Connection changed. Action approval was reset to {mode}. You can change it in Settings.":
+    "連線已變更，操作核准已恢復為「{mode}」。可在設定中重新選擇。",
   "Check the active app before continuing.": "繼續前請確認目前的應用程式。",
   "Allow once": "僅允許一次",
   "Check the active app before continuing. Esc cancels.":
@@ -1042,7 +1076,7 @@ const traditionalChinese = {
   "How should Opensky work with you?": "希望 Opensky 如何配合你工作？",
   "Slower mouse movement": "降低滑鼠移動速度",
   "Action approval": "操作核准",
-  "Ask for every action": "每次操作前詢問",
+  "Ask for sensitive actions": "敏感操作前詢問",
   "Ask for clicks only": "僅點擊前詢問",
   "Never ask": "從不詢問",
   "“Ask for clicks only” and “Never ask” let the model type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never ask” also allows clicks. Numbered selections always require approval.":
@@ -1059,10 +1093,10 @@ const traditionalChinese = {
     "使用你的 Codex 登入資訊，受 ChatGPT 方案用量限制。選取的螢幕畫面和語音片段會傳送給 ChatGPT。",
   "OpenAI bills Realtime separately from ChatGPT. While listening, audio streams to OpenAI along with selected screen images.":
     "OpenAI 會對 Realtime 另行計費，費用未包含在 ChatGPT 方案內。聆聽期間，音訊會即時傳送給 OpenAI，並一併傳送選取的螢幕畫面。",
-  "While listening, Google receives mic audio and your primary screen at up to 1 frame/sec, even during silence. Free-tier data may be used to improve Google products.":
-    "聆聽期間，即使你沒有說話，Google 也會收到麥克風音訊和主螢幕畫面（每秒最多 1 張）。免費方案的資料可能用於改善 Google 產品。",
-  "While listening, OpenRouter and Google receive mic audio and your primary screen at up to 1 frame/sec, even during silence. Uses your OpenRouter key and credits. Realtime is in alpha.":
-    "聆聽期間，即使你沒有說話，OpenRouter 和 Google 也會收到麥克風音訊和主螢幕畫面（每秒最多 1 張）。使用你的 OpenRouter 金鑰和額度。Realtime 仍處於 Alpha 測試階段。",
+  "While listening, Google receives mic audio and your primary screen at up to 1 frame/sec, even during silence. Free-tier data may be used to improve Google products. Replies appear as text in the bar and aren’t read aloud.":
+    "聆聽期間，即使你沒有說話，Google 也會收到麥克風音訊和主螢幕畫面（每秒最多 1 張）。免費方案的資料可能用於改善 Google 產品。回覆會以文字顯示在指令列中，Opensky 不會朗讀。",
+  "While listening, OpenRouter and Google receive mic audio and your primary screen at up to 1 frame/sec, even during silence. Uses your OpenRouter key and credits. Realtime is in alpha. Replies appear as text in the bar and aren’t read aloud.":
+    "聆聽期間，即使你沒有說話，OpenRouter 和 Google 也會收到麥克風音訊和主螢幕畫面（每秒最多 1 張）。使用你的 OpenRouter 金鑰和額度。Realtime 仍處於 Alpha 測試階段。回覆會以文字顯示在指令列中，Opensky 不會朗讀。",
   "Gemini 4 Neon Fast uses Vercel’s higher-priced Fast tier. Vercel and the model provider receive prompts and screenshots on demand. Voice uses local Whisper.":
     "Gemini 4 Neon Fast 使用 Vercel 費用較高的 Fast 方案。提示詞和螢幕截圖會視需要傳送給 Vercel 和模型供應商。語音由本機 Whisper 處理。",
   "DeepSeek receives prompts and screenshots on demand. Thinking is off for faster, steadier clicks. Voice uses local Whisper.":
@@ -1107,6 +1141,14 @@ const traditionalChinese = {
   "Checking local Whisper…": "正在檢查本機 Whisper…",
   "Loading vision models…": "正在載入視覺模型…",
   "Whisper ready": "Whisper 已就緒",
+  "Whisper ready. Press the microphone to start.":
+    "Whisper 已就緒。按一下麥克風開始說話。",
+  "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
+    "本機 whisper-server（{url}）回應逾時。請等模型載入完成後再重新整理。",
+  "Cannot reach whisper-server at {url}. Start it on this computer. You can still type.":
+    "無法連線至本機的 whisper-server（{url}）。請先在這台電腦上啟動服務。仍可輸入文字。",
+  "The service at {url} did not report ready. Check the whisper-server port and model.":
+    "本機服務（{url}）未回報就緒狀態。請檢查 whisper-server 的連接埠和模型。",
   "Whisper ready · Voice enabled": "Whisper 已就緒 · 已啟用語音",
   "Text only · Start Whisper to use voice":
     "僅限文字 · 啟動 Whisper 以使用語音",
