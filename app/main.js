@@ -1379,6 +1379,7 @@ ipcMain.on("command", async (event, input) => {
       !liveModels[provider()] &&
       !["minicpm", "api"].includes(provider());
     const intended = follow && (bar.isFocused() ? previous : driver.active());
+    const owner = intended && driver.windowOwner(intended);
     // Wayland has no local control map. Don't open GNOME's screen-sharing
     // dialog just to report that a number command has no matching control.
     if (command === undefined || !compositor) await release();
@@ -1408,18 +1409,23 @@ ipcMain.on("command", async (event, input) => {
     } else {
       if (
         follow &&
-        (!intended || bar.isFocused() || driver.active() !== intended)
+        (!owner ||
+          bar.isFocused() ||
+          driver.active() !== intended ||
+          driver.windowOwner(intended) !== owner)
       )
         throw Error(tr("Display changed. Ask again."));
       if (target) {
         arm();
         status(tr("Looking…"));
       }
-      if (await guard.point(input, config.language)) {
-        if (token === epoch) finish(tr("Marked"));
+      const { signal } = guard;
+      const marked = await guard.point(input, config.language);
+      if (token !== epoch || signal.aborted) return;
+      if (marked) {
+        finish(tr("Marked"));
         return;
       }
-      if (token !== epoch) return;
       if (!configured()) {
         finish(tr("Couldn’t match a control in the active window."));
         ui("setup", input);
@@ -1430,6 +1436,7 @@ ipcMain.on("command", async (event, input) => {
           screen,
           driver,
           intended,
+          owner,
           () => bar.isFocused(),
           tr("Display changed. Ask again."),
         );

@@ -52,7 +52,7 @@ function loadCommand(t, Client, driver = {}, cursor, desktop) {
       { filename: main },
     );
     desktop.ipc = ipcMain;
-    t.after(() => ipcMain.emit("stop"));
+    t.after(() => ipcMain.emit("stop", { sender: desktop.bar.webContents }));
     load(
       createRequire(main),
       dirname(main),
@@ -137,7 +137,7 @@ function pinnedCommand(context, options = {}) {
     context,
     Client,
     driver,
-    () => state.cursor,
+    () => options.cursorRead?.() ?? state.cursor,
     state,
   );
   state.run = (text = "Describe this picture") => command(null, text);
@@ -170,6 +170,44 @@ test("a focus switch during local pointing cannot start model fallback", async (
   assert.equal(state.captures, 0);
   assert.equal(state.requests, 0);
 });
+
+for (const outcome of ["owner changed", "takeover", "stable"]) {
+  test(
+    `unmatched local pointing: ${outcome}`,
+    { timeout: 3000 },
+    async (context) => {
+      const pending = Promise.withResolvers();
+      const started = Promise.withResolvers();
+      const paused = Promise.withResolvers();
+      let reads = 0;
+      const state = pinnedCommand(context, {
+        cursorRead: () => ({
+          x: outcome === "takeover" ? ++reads * 100 : 0,
+          y: 0,
+        }),
+        snapshot: () => {
+          started.resolve();
+          return pending.promise;
+        },
+      });
+      const send = state.bar.webContents.send;
+      state.bar.webContents.send = (channel, name, data) => {
+        if (name === "status" && /You took control/.test(data))
+          paused.resolve();
+        send(channel, name, data);
+      };
+      const run = state.run("Point to the search button.");
+      await started.promise;
+      if (outcome === "owner changed") state.owner = 43;
+      if (outcome === "takeover") await paused.promise;
+      pending.resolve(null);
+      await run;
+      const expected = outcome === "stable" ? 1 : 0;
+      assert.equal(state.captures, expected);
+      assert.equal(state.requests, expected);
+    },
+  );
+}
 
 for (const outcome of ["switch", "cancel", "same window", "A-B-A", "reused"]) {
   test(`control lookup before sending a pinned frame: ${outcome}`, async (context) => {

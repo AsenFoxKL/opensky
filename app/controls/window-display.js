@@ -21,9 +21,8 @@ function displayForWindow(screen, rect) {
   return best;
 }
 
-function pinWindowDisplay(screen, driver, window, focused, message) {
-  const owner = window && driver.windowOwner(window);
-  if (!owner) throw Error(message);
+function pinWindowDisplay(screen, driver, window, owner, focused, message) {
+  if (!window || !owner) throw Error(message);
   let pinned;
   function check() {
     if (

@@ -39,6 +39,7 @@ function fixture() {
         screen,
         driver,
         state.active,
+        driver.windowOwner(state.active),
         () => state.focused,
         "Display changed",
       ),
