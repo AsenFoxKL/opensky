@@ -186,8 +186,9 @@ const ui = (name, data) =>
   bar && !bar.isDestroyed() && bar.webContents.send("ui", name, data);
 const status = (text) => ui("status", text);
 const primary = () => screen.getPrimaryDisplay();
-let windowDisplay;
+let displayRequest, windowDisplay;
 function clearWindowDisplay() {
+  displayRequest = undefined;
   if (windowDisplay) ui("releaseDisplay");
   windowDisplay = undefined;
 }
@@ -522,6 +523,7 @@ function clearOverlay() {
   }
 }
 function cancel() {
+  clearWindowDisplay();
   // Whisper interrupts at speech onset, before we know the next command.
   guard.reset(numbers.active);
   disarm();
@@ -530,7 +532,6 @@ function cancel() {
   if (!numbers.active) clearOverlay();
 }
 function stop(message = "") {
-  clearWindowDisplay();
   numbers.clear();
   shortcuts.reset();
   clearTimeout(idleTimer);
@@ -1149,7 +1150,7 @@ ipcMain.on("audio", (_, bytes) => {
   if (voice && !reviewing()) live?.audio(bytes);
 });
 ipcMain.handle("voice", async (_, automatic = false) => {
-  if (windowDisplay) throw Error(tr("Stop before starting voice."));
+  if (displayRequest !== undefined) return;
   if (waylandOnly) throw Error(tr(localOnlyMessage));
   const requested = epoch;
   if (
@@ -1233,6 +1234,7 @@ ipcMain.handle("voice", async (_, automatic = false) => {
       return;
     }
   }
+  if (requested !== epoch || displayRequest !== undefined) return;
   voice = true;
   ui("busy", false);
   tray.setToolTip(listeningTip());
@@ -1345,7 +1347,6 @@ async function waitInputRelease(token) {
 }
 ipcMain.on("command", async (event, input) => {
   if (!input.trim()) return;
-  clearWindowDisplay();
   if (waylandOnly) return waylandCommand(event, input);
   const command = numberCommand(input, numbers.active, config.language);
   if (command === undefined) numbers.clear();
@@ -1378,15 +1379,27 @@ ipcMain.on("command", async (event, input) => {
       !voice &&
       !liveModels[provider()] &&
       !["minicpm", "api"].includes(provider());
+    if (follow) displayRequest = token;
     const intended = follow && (bar.isFocused() ? previous : driver.active());
     const owner = intended && driver.windowOwner(intended);
     // Wayland has no local control map. Don't open GNOME's screen-sharing
     // dialog just to report that a number command has no matching control.
     if (command === undefined || !compositor) await release();
     if (token !== epoch) return;
+    const pinned =
+      follow &&
+      pinWindowDisplay(
+        screen,
+        driver,
+        intended,
+        owner,
+        () => bar.isFocused(),
+        tr("Display changed. Ask again."),
+      );
     if (enterHeld) {
       await waitInputRelease(token);
       if (token !== epoch) return;
+      if (pinned) pinned.check();
     }
 
     if (saved) {
@@ -1407,14 +1420,6 @@ ipcMain.on("command", async (event, input) => {
         finish(result || tr("Done"));
       }
     } else {
-      if (
-        follow &&
-        (!owner ||
-          bar.isFocused() ||
-          driver.active() !== intended ||
-          driver.windowOwner(intended) !== owner)
-      )
-        throw Error(tr("Display changed. Ask again."));
       if (target) {
         arm();
         status(tr("Looking…"));
@@ -1431,15 +1436,10 @@ ipcMain.on("command", async (event, input) => {
         ui("setup", input);
         return;
       }
-      if (follow) {
-        windowDisplay = pinWindowDisplay(
-          screen,
-          driver,
-          intended,
-          owner,
-          () => bar.isFocused(),
-          tr("Display changed. Ask again."),
-        );
+      if (pinned) {
+        if (voice || displayRequest !== token) return;
+        pinned.check();
+        windowDisplay = pinned;
         ui("releaseDisplay");
       }
       const client = connect();

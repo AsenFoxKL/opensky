@@ -9,7 +9,10 @@ const { setImmediate: tick } = require("node:timers/promises");
 
 function loadCommand(t, Client, driver = {}, cursor, desktop) {
   const ipcMain = new EventEmitter();
-  ipcMain.handle = () => {};
+  ipcMain.handle = (name, handler) => {
+    if (desktop && name === "voice")
+      desktop.listen = () => handler({ sender: desktop.bar.webContents });
+  };
   // Load the real command handler with no desktop, credentials, or provider.
   function stub(name, exports) {
     const id = require.resolve(name);
@@ -46,6 +49,9 @@ function loadCommand(t, Client, driver = {}, cursor, desktop) {
     const load = compileFunction(
       `${readFileSync(main, "utf8")}\nbar = desktop.bar; previous = desktop.previous;
        config = { followWindow: true, shareControls: true };
+       tray = { setToolTip() {} };
+       desktop.listening = () => voice;
+       desktop.selected = () => windowDisplay?.check().id;
        desktop.controlMap = () => guard.observation?.map;
        visibility = { park: () => false, restore() {} };`,
       ["require", "__dirname", "process", "desktop"],
@@ -71,6 +77,7 @@ function pinnedCommand(context, options = {}) {
   const state = {
     previous: 10,
     active: 10,
+    bounds: left.bounds,
     cursor: options.cursor ?? { x: 100, y: 100 },
     captures: 0,
     requests: 0,
@@ -85,6 +92,7 @@ function pinnedCommand(context, options = {}) {
     },
     bar: {
       isDestroyed: () => false,
+      isVisible: () => true,
       isFocused: () => focused,
       blur: () => {
         focused = false;
@@ -106,7 +114,9 @@ function pinnedCommand(context, options = {}) {
     focus: (handle) => {
       state.active = options.restore ?? handle;
     },
-    windowBounds: () => left.bounds,
+    windowBounds: () => state.bounds,
+    enterHeld: () => !!options.waitForEnterRelease,
+    waitForEnterRelease: options.waitForEnterRelease,
     typing: () => false,
     move: (point) => {
       state.cursor = point;
@@ -117,6 +127,8 @@ function pinnedCommand(context, options = {}) {
     constructor(_, callbacks) {
       this.callbacks = callbacks;
       state.cancel = callbacks.cancel;
+      this.interrupt = callbacks.cancel;
+      this.voiceReady = options.voiceReady;
     }
     async ask() {
       if (options.scroll)
@@ -141,6 +153,7 @@ function pinnedCommand(context, options = {}) {
     state,
   );
   state.run = (text = "Describe this picture") => command(null, text);
+  state.stop = () => state.ipc.emit("stop", { sender: state.bar.webContents });
   return state;
 }
 
@@ -171,7 +184,13 @@ test("a focus switch during local pointing cannot start model fallback", async (
   assert.equal(state.requests, 0);
 });
 
-for (const outcome of ["owner changed", "takeover", "stable"]) {
+for (const outcome of [
+  "owner changed",
+  "moved",
+  "rescaled",
+  "takeover",
+  "stable",
+]) {
   test(
     `unmatched local pointing: ${outcome}`,
     { timeout: 3000 },
@@ -198,16 +217,129 @@ for (const outcome of ["owner changed", "takeover", "stable"]) {
       };
       const run = state.run("Point to the search button.");
       await started.promise;
+      assert.equal(state.selected(), undefined);
       if (outcome === "owner changed") state.owner = 43;
+      if (outcome === "moved")
+        state.bounds = state.screen.getPrimaryDisplay().bounds;
+      if (outcome === "rescaled")
+        state.screen.getAllDisplays()[1].scaleFactor = 2;
       if (outcome === "takeover") await paused.promise;
       pending.resolve(null);
       await run;
       const expected = outcome === "stable" ? 1 : 0;
       assert.equal(state.captures, expected);
       assert.equal(state.requests, expected);
+      assert.equal(state.selected(), expected ? 2 : undefined);
     },
   );
 }
+
+test("the display is fixed before waiting for Enter release", async (context) => {
+  const state = pinnedCommand(context, {
+    waitForEnterRelease: async () => {
+      state.bounds = state.screen.getPrimaryDisplay().bounds;
+    },
+  });
+  await state.run();
+  assert.equal(state.captures, 0);
+  assert.equal(state.requests, 0);
+});
+
+for (const first of ["voice", "lookup"]) {
+  test(
+    `voice during a pending display lookup: ${first} settles first`,
+    { timeout: 3000 },
+    async (context) => {
+      const ready = Promise.withResolvers();
+      const lookup = Promise.withResolvers();
+      const started = Promise.withResolvers();
+      let starts = 0;
+      const state = pinnedCommand(context, {
+        snapshot: () => {
+          started.resolve();
+          return lookup.promise;
+        },
+        voiceReady: () => {
+          starts++;
+          return ready.promise;
+        },
+      });
+      const run = state.run("Point to the search button.");
+      await started.promise;
+      const listening = state.listen();
+      if (first === "voice") {
+        ready.resolve();
+        await listening;
+      }
+      lookup.resolve(null);
+      await run;
+      ready.resolve();
+      assert.equal(await listening, undefined);
+      assert.equal(starts, 0);
+      assert.equal(state.listening(), false);
+      assert.equal(state.selected(), 2);
+      assert.equal(state.requests, 1);
+      state.stop();
+      assert.equal((await state.listen()).capture, true);
+      assert.equal(state.listening(), true);
+      assert.equal(state.selected(), undefined);
+    },
+  );
+}
+
+for (const first of ["voice", "lookup"]) {
+  test(
+    `typed request during voice startup: ${first} settles first`,
+    { timeout: 3000 },
+    async (context) => {
+      const ready = Promise.withResolvers();
+      const lookup = Promise.withResolvers();
+      const started = Promise.withResolvers();
+      const state = pinnedCommand(context, {
+        snapshot: () => {
+          started.resolve();
+          return lookup.promise;
+        },
+        voiceReady: () => ready.promise,
+      });
+      const listening = state.listen();
+      const run = state.run("Point to the search button.");
+      await started.promise;
+      if (first === "voice") {
+        ready.resolve();
+        await listening;
+      }
+      lookup.resolve(null);
+      await run;
+      ready.resolve();
+      assert.equal(await listening, undefined);
+      assert.equal(state.listening(), false);
+      assert.equal(state.selected(), 2);
+      assert.equal(state.requests, 1);
+    },
+  );
+}
+
+test("Stop frees a pending display before the local lookup finishes", async (context) => {
+  const lookup = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const state = pinnedCommand(context, {
+    snapshot: () => {
+      started.resolve();
+      return lookup.promise;
+    },
+  });
+  const run = state.run("Point to the search button.");
+  await started.promise;
+  state.stop();
+  assert.equal((await state.listen()).capture, true);
+  lookup.resolve(null);
+  await run;
+  assert.equal(state.listening(), true);
+  assert.equal(state.selected(), undefined);
+  assert.equal(state.captures, 0);
+  assert.equal(state.requests, 0);
+});
 
 for (const outcome of ["switch", "cancel", "same window", "A-B-A", "reused"]) {
   test(`control lookup before sending a pinned frame: ${outcome}`, async (context) => {
