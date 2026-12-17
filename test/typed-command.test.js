@@ -1,9 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { EventEmitter } = require("node:events");
-const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
-const { dirname } = require("node:path");
 const { compileFunction } = require("node:vm");
 const { setImmediate: tick } = require("node:timers/promises");
 
@@ -13,6 +14,7 @@ function loadCommand(t, Client, driver = {}, cursor, desktop) {
     if (desktop && name === "voice")
       desktop.listen = () => handler({ sender: desktop.bar.webContents });
   };
+  if (driver.gnome) t.after(() => ipcMain.emit("stop", {}));
   // Load the real command handler with no desktop, credentials, or provider.
   function stub(name, exports) {
     const id = require.resolve(name);
@@ -25,7 +27,14 @@ function loadCommand(t, Client, driver = {}, cursor, desktop) {
   }
   stub("electron", {
     ipcMain,
-    app: { requestSingleInstanceLock: () => false, quit() {}, on() {} },
+    app: {
+      commandLine: { appendSwitch() {} },
+      relaunch() {},
+      exit() {},
+      requestSingleInstanceLock: () => false,
+      quit() {},
+      on() {},
+    },
     globalShortcut: { isRegistered: () => true, unregister() {} },
     screen: { getCursorScreenPoint: cursor, ...desktop?.screen },
   });
@@ -41,15 +50,15 @@ function loadCommand(t, Client, driver = {}, cursor, desktop) {
     readKey: () => "",
     modelSettings: () => ({}),
     liveModels: {},
+    slots: {},
   });
   stub("../app/codex", { Subscription: Client });
   const main = require.resolve("../app/main");
   t.after(() => delete require.cache[main]);
   if (desktop) {
     const load = compileFunction(
-      `${readFileSync(main, "utf8")}\nbar = desktop.bar; previous = desktop.previous;
+      `${fs.readFileSync(main, "utf8")}\nbar = desktop.bar; previous = desktop.previous;
        config = { followWindow: true, shareControls: true };
-       tray = { setToolTip() {} };
        desktop.listening = () => voice;
        desktop.selected = () => windowDisplay?.check().id;
        desktop.controlMap = () => guard.observation?.map;
@@ -61,7 +70,7 @@ function loadCommand(t, Client, driver = {}, cursor, desktop) {
     t.after(() => ipcMain.emit("stop", { sender: desktop.bar.webContents }));
     load(
       createRequire(main),
-      dirname(main),
+      path.dirname(main),
       { platform: "win32", env: {}, argv: [] },
       desktop,
     );
@@ -99,7 +108,8 @@ function pinnedCommand(context, options = {}) {
       },
       webContents: {
         send(_, name, data) {
-          if (name === "status") state.errors.push(data);
+          if (name === "end" && data.notice)
+            state.errors.push(data.notice.text);
           if (name === "media") {
             state.captures++;
             state.ipc.emit("result", null, data.id, "frame");
@@ -127,6 +137,7 @@ function pinnedCommand(context, options = {}) {
     constructor(_, callbacks) {
       this.callbacks = callbacks;
       state.cancel = callbacks.cancel;
+      state.done = callbacks.done;
       this.interrupt = callbacks.cancel;
       this.voiceReady = options.voiceReady;
     }
@@ -152,7 +163,8 @@ function pinnedCommand(context, options = {}) {
     () => options.cursorRead?.() ?? state.cursor,
     state,
   );
-  state.run = (text = "Describe this picture") => command(null, text);
+  state.run = (text = "Describe this picture") =>
+    command({ sender: state.bar.webContents }, text);
   state.stop = () => state.ipc.emit("stop", { sender: state.bar.webContents });
   return state;
 }
@@ -211,8 +223,7 @@ for (const outcome of [
       });
       const send = state.bar.webContents.send;
       state.bar.webContents.send = (channel, name, data) => {
-        if (name === "status" && /You took control/.test(data))
-          paused.resolve();
+        if (name === "end" && data.kind === "paused") paused.resolve();
         send(channel, name, data);
       };
       const run = state.run("Point to the search button.");
@@ -245,41 +256,41 @@ test("the display is fixed before waiting for Enter release", async (context) =>
   assert.equal(state.requests, 0);
 });
 
-for (const first of ["voice", "lookup"]) {
+function delayedPoint(context) {
+  const lookup = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const ready = Promise.withResolvers();
+  const voiceReady = context.mock.fn(() => ready.promise);
+  const state = pinnedCommand(context, {
+    snapshot: () => {
+      started.resolve();
+      return lookup.promise;
+    },
+    voiceReady,
+  });
+  return { state, lookup, started, ready, voiceReady };
+}
+
+for (const end of ["stop", "done"]) {
   test(
-    `voice during a pending display lookup: ${first} settles first`,
+    `voice waits for the typed display request to end: ${end}`,
     { timeout: 3000 },
     async (context) => {
-      const ready = Promise.withResolvers();
-      const lookup = Promise.withResolvers();
-      const started = Promise.withResolvers();
-      let starts = 0;
-      const state = pinnedCommand(context, {
-        snapshot: () => {
-          started.resolve();
-          return lookup.promise;
-        },
-        voiceReady: () => {
-          starts++;
-          return ready.promise;
-        },
-      });
+      const { state, lookup, started, ready, voiceReady } =
+        delayedPoint(context);
       const run = state.run("Point to the search button.");
+      assert.equal(await state.listen(), undefined);
       await started.promise;
-      const listening = state.listen();
-      if (first === "voice") {
-        ready.resolve();
-        await listening;
-      }
+      assert.equal(await state.listen(), undefined);
       lookup.resolve(null);
       await run;
-      ready.resolve();
-      assert.equal(await listening, undefined);
-      assert.equal(starts, 0);
-      assert.equal(state.listening(), false);
       assert.equal(state.selected(), 2);
       assert.equal(state.requests, 1);
-      state.stop();
+      assert.equal(await state.listen(), undefined);
+      assert.equal(state.listening(), false);
+      assert.equal(voiceReady.mock.callCount(), 0);
+      state[end]("Done");
+      ready.resolve();
       assert.equal((await state.listen()).capture, true);
       assert.equal(state.listening(), true);
       assert.equal(state.selected(), undefined);
@@ -292,26 +303,23 @@ for (const first of ["voice", "lookup"]) {
     `typed request during voice startup: ${first} settles first`,
     { timeout: 3000 },
     async (context) => {
-      const ready = Promise.withResolvers();
-      const lookup = Promise.withResolvers();
-      const started = Promise.withResolvers();
-      const state = pinnedCommand(context, {
-        snapshot: () => {
-          started.resolve();
-          return lookup.promise;
-        },
-        voiceReady: () => ready.promise,
-      });
+      const { state, lookup, started, ready, voiceReady } =
+        delayedPoint(context);
       const listening = state.listen();
+      assert.equal(voiceReady.mock.callCount(), 1);
       const run = state.run("Point to the search button.");
       await started.promise;
       if (first === "voice") {
         ready.resolve();
         await listening;
+        assert.equal(state.listening(), false);
+        lookup.resolve(null);
+      } else {
+        lookup.resolve(null);
+        await run;
+        ready.resolve();
       }
-      lookup.resolve(null);
       await run;
-      ready.resolve();
       assert.equal(await listening, undefined);
       assert.equal(state.listening(), false);
       assert.equal(state.selected(), 2);
@@ -321,17 +329,11 @@ for (const first of ["voice", "lookup"]) {
 }
 
 test("Stop frees a pending display before the local lookup finishes", async (context) => {
-  const lookup = Promise.withResolvers();
-  const started = Promise.withResolvers();
-  const state = pinnedCommand(context, {
-    snapshot: () => {
-      started.resolve();
-      return lookup.promise;
-    },
-  });
+  const { state, lookup, started, ready } = delayedPoint(context);
   const run = state.run("Point to the search button.");
   await started.promise;
   state.stop();
+  ready.resolve();
   assert.equal((await state.listen()).capture, true);
   lookup.resolve(null);
   await run;
@@ -432,9 +434,9 @@ test("a late typed command failure cannot stop its replacement", async (t) => {
     }
   }
   const command = loadCommand(t, Client);
-  const first = command(null, "Describe this picture");
+  const first = command({}, "Describe this picture");
   await tick();
-  const second = command(null, "Describe the other picture");
+  const second = command({}, "Describe the other picture");
   await tick();
   assert.equal(attempts.length, 2);
   attempts[0].reject(Error("stale"));
@@ -446,7 +448,7 @@ test("a late typed command failure cannot stop its replacement", async (t) => {
 
   // OpenAI Realtime interrupts synchronously at the start of ask().
   restartOnAsk = true;
-  const third = command(null, "Describe the last picture");
+  const third = command({}, "Describe the last picture");
   await tick();
   attempts[2].reject(Error("current after restart"));
   await third;
@@ -481,20 +483,54 @@ test("only a held Enter waits and takeover prevents dispatch", async (t) => {
   };
   const command = loadCommand(t, Client, driver, () => ({ x, y: 0 }));
   change = () => (active = "replacement-window");
-  await command(null, "Describe the first picture");
+  await command({}, "Describe the first picture");
   change = () => (x += 80);
-  await command(null, "Describe the second picture");
+  await command({}, "Describe the second picture");
   assert.deepEqual(checks, [false, true, false, true]);
   assert.deepEqual(attempts, []);
 
   change = () => (held = false);
-  await command(null, "Describe the third picture");
+  await command({}, "Describe the third picture");
   // A button submit may have no foreground window as the bar blurs.
   active = null;
-  await command(null, "Describe the fourth picture");
+  await command({}, "Describe the fourth picture");
   assert.deepEqual(checks, [false, true, false, true, false, false]);
   assert.deepEqual(attempts, [
     "Describe the third picture",
     "Describe the fourth picture",
   ]);
+});
+
+test("GNOME asks to share for workflow replay only", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "workflows-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, "workflows.json");
+  let requests = 0;
+  const driver = {
+    gnome: true,
+    ready: () => true,
+    async open() {
+      requests++;
+      throw Error("Sharing declined");
+    },
+  };
+  const command = loadCommand(t, null, driver);
+  const getPath = t.mock.fn(() => directory);
+  require("electron").app.getPath = getPath;
+  await command({}, 'save workflow demo ["scroll down"]');
+  await command({}, "Please list workflows");
+  await command({}, "delete workflow");
+  assert.equal(requests, 0);
+  assert.equal(getPath.mock.callCount(), 3);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)), {
+    demo: ["scroll down"],
+  });
+
+  await command({}, "Run workflow demo");
+  assert.equal(requests, 1);
+  assert.equal(getPath.mock.callCount(), 3);
+
+  await command({}, "delete workflow demo");
+  assert.equal(requests, 1);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)), {});
 });

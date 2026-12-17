@@ -111,6 +111,30 @@ test("closed ChatCompletions client ignores late ask() and duplicate fail()", as
   assert.deepEqual(errors, []);
 });
 
+test("closed ChatCompletions client ignores late audio() frames", async () => {
+  let cancels = 0,
+    prepares = 0,
+    requests = 0;
+  const statuses = [];
+  const client = makeClient(async () => {
+    requests++;
+    return Response.json({ text: "late" });
+  }, []);
+  client.cancel = () => cancels++;
+  client.status = (text) => statuses.push(text);
+  client.prepare = () => prepares++;
+  client.close();
+  const loud = Buffer.alloc(640);
+  for (let i = 0; i < loud.length; i += 2) loud.writeInt16LE(12000, i);
+  const quiet = Buffer.alloc(640);
+  for (let i = 0; i < 4; i++) client.audio(loud);
+  for (let i = 0; i < 6; i++) client.audio(quiet);
+  assert.equal(cancels, 0);
+  assert.deepEqual(statuses, []);
+  assert.equal(prepares, 0);
+  assert.equal(requests, 0);
+});
+
 const steps = '{"steps":[{"action":"click","x":125,"y":250}]}';
 
 test("a desktop call written as text gets a local hint and never acts", async () => {
@@ -242,6 +266,46 @@ test("request failures use fixed messages without the key or upstream text", asy
         assert.ok(expected.includes(label));
         if (locale !== "en") assert.notEqual(expected, message);
       }
+    }
+  }
+});
+
+test("an interrupted gateway stream reports an incomplete reply and discards the draft", async () => {
+  const message =
+    "The response from {provider} ended early. Check your connection.";
+  const values = { provider: "Custom gateway" };
+  for (const abrupt of [true, false]) {
+    for (const locale of ["en", "ko", "zh-Hans", "zh-Hant"]) {
+      const errors = [];
+      let stream, preview;
+      const body = new ReadableStream({
+        start(controller) {
+          stream = controller;
+        },
+      });
+      const response = new Response(body, {
+        headers: { "content-type": "text/event-stream" },
+      });
+      const client = makeClient(async () => response, errors);
+      client.tr = (text, data) => translate(locale, text, data);
+      client.status = (text) => (preview = text);
+      const turn = client.ask("Describe this page");
+      stream.enqueue(
+        Buffer.from('data: {"choices":[{"delta":{"content":"Draft"}}]}\n\n'),
+      );
+      await new Promise(setImmediate);
+      assert.equal(preview, "Draft");
+      if (abrupt) stream.error(new TypeError("terminated"));
+      else stream.close();
+      await turn;
+
+      const expected = translate(locale, message, values);
+      assert.deepEqual(errors, [expected]);
+      assert.ok(expected.includes(values.provider));
+      if (locale !== "en")
+        assert.notEqual(expected, translate("en", message, values));
+      assert.equal(response.body.locked, false);
+      assert.deepEqual(client.history, []);
     }
   }
 });

@@ -150,9 +150,9 @@ When the model targets the center of a supported button in the active window, Op
 
 ### Choosing the active display on Windows
 
-Enable **Settings → Preferences → Follow the active window’s display** and save. Focus the target window, open the bar with the shortcut and type a request to a non-live model. Opensky remembers the intended window before the bar gives up focus and picks the display containing the largest part of that window. It can share that entire display, not just the window. If focus is not restored, the window changes, moves to another display or the screen cannot be identified, stop and issue a new command. An exact tie between displays is ambiguous. Model scrolls without coordinates require the pointer to be on that display.
+Turn on **Settings → More → Follow the active window’s display**. Focus the target window, open the bar with the shortcut and type a request to a non-live model. When focus returns, Opensky picks the display containing the largest part of the window. It can share that entire display, not just the window. If focus is not restored, the window changes, moves to another display or the display cannot be identified, stop and issue a new command. An exact tie between displays is ambiguous. Model scrolls without coordinates require the pointer to be on that display.
 
-This opt-in applies to typed model requests only. Voice sessions, live connections, local shortcuts, numbered controls and saved workflows keep their existing display behavior. Changing connection or custom API root turns the option off.
+Wait for the request to finish or press **Stop** before starting voice. Voice sessions, live connections, local shortcuts, numbered controls and saved workflows keep their existing display behavior. Changing connection or custom API root turns the option off.
 
 ### Reviewing an action
 

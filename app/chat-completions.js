@@ -1,6 +1,6 @@
 const { conversation } = require("./conversation");
 const { Speech, noTranscript } = require("./speech");
-const { readMessage } = require("./chat-stream");
+const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const { tool, validate, LocalCommands } = require("./commands");
 
@@ -25,6 +25,8 @@ function desktopAsText(content) {
 // key contains a line break. Match only known causes. Never show the raw error.
 function requestFailure(error) {
   if (error?.name === "TimeoutError") return "{provider} timed out. Try again.";
+  if (error instanceof IncompleteResponseError)
+    return "The response from {provider} ended early. Check your connection.";
   switch (error?.cause?.code) {
     case "ENOTFOUND":
     case "EAI_AGAIN":
@@ -74,6 +76,7 @@ class ChatCompletions {
     );
   }
   audio(data) {
+    if (this.closed) return;
     this.speech.push(data);
   }
   async ask(text, audio, pending) {
@@ -162,24 +165,7 @@ class ChatCompletions {
             "Content-Type": "application/json",
             ...this.constructor.headers,
           },
-          body: JSON.stringify({
-            model: this.model,
-            ...(this.constructor.stream ? { stream: true } : {}),
-            messages,
-            tools: dialogue
-              ? undefined
-              : [
-                  {
-                    type: "function",
-                    function: {
-                      name: tool.name,
-                      description: tool.description,
-                      parameters: tool.parameters,
-                    },
-                  },
-                ],
-            ...this.options?.(),
-          }),
+          body: JSON.stringify(this.payload(messages, dialogue)),
         }).catch((e) => {
           throw Error(this.failure(e));
         });
@@ -192,7 +178,7 @@ class ChatCompletions {
             }[res.status] ||
               label + " returned " + res.status + ". Check model availability.",
           );
-        const message = await readMessage(
+        const message = await this.read(
           res,
           requestSignal,
           (partial) => {
@@ -248,8 +234,28 @@ class ChatCompletions {
       throw Error("Paused after 20 steps.");
     } catch (e) {
       if (turn.signal.aborted) return;
-      this.fail(e?.name === "TimeoutError" ? this.failure(e) : e.message);
+      this.fail(
+        e?.name === "TimeoutError" || e instanceof IncompleteResponseError
+          ? this.failure(e)
+          : e.message,
+      );
     }
+  }
+  // Services with another request format replace these two.
+  payload(messages, dialogue) {
+    const { name, description, parameters } = tool;
+    return {
+      model: this.model,
+      ...(this.constructor.stream ? { stream: true } : {}),
+      messages,
+      tools: dialogue
+        ? undefined
+        : [{ type: "function", function: { name, description, parameters } }],
+      ...this.options?.(),
+    };
+  }
+  read(...args) {
+    return readMessage(...args);
   }
   failure(error) {
     const text = requestFailure(error);
