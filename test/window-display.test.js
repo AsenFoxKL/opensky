@@ -4,7 +4,8 @@ const {
   displayForWindow,
   pinWindowDisplay,
 } = require("../app/controls/window-display");
-const { saveConfig } = require("../app/providers");
+const { availableKey, saveConfig } = require("../app/providers");
+const { restoreOptions, setOption } = require("../app/options");
 
 const primary = {
   id: 7,
@@ -99,14 +100,15 @@ test("a pinned request cannot follow focus, disconnection or a display change mi
   }
 });
 
+const prefs = {
+  provider: "custom",
+  model: "vision",
+  baseUrl: "https://one.example/v1",
+  key: "",
+  preferences: "",
+};
+
 test("display sharing requires opt-in and does not carry over to a new endpoint", () => {
-  const prefs = {
-    provider: "custom",
-    model: "vision",
-    baseUrl: "https://one.example/v1",
-    key: "",
-    preferences: "",
-  };
   const initial = saveConfig({}, prefs, {}, {});
   assert.equal(initial.followWindow, false);
   const optedIn = { ...prefs, followWindow: true };
@@ -117,4 +119,37 @@ test("display sharing requires opt-in and does not carry over to a new endpoint"
       .followWindow,
     false,
   );
+  const other = { ...optedIn, provider: "chatgpt" };
+  assert.equal(saveConfig(saved, other, {}, {}).followWindow, false);
+  assert.equal(restoreOptions(saved, false).followWindow, true);
+});
+
+test("an environment-selected connection cannot pass display sharing to a custom API", () => {
+  const env = { DEEPSEEK_API_KEY: "synthetic" };
+  const config = setOption({}, "followWindow", true);
+  assert.equal(availableKey(config, env), "deepseek");
+  const next = saveConfig(config, { ...config, ...prefs }, {}, env);
+  assert.equal(next.followWindow, false);
+});
+
+test("the first connection after Decide later starts with display sharing off", () => {
+  const config = setOption({ onboarded: true }, "followWindow", true);
+  assert.equal(availableKey(config, {}), undefined);
+  const next = saveConfig(config, { ...config, ...prefs }, {}, {});
+  assert.equal(next.followWindow, false);
+});
+
+test("a different environment-selected provider after restart cannot inherit display sharing", () => {
+  const saved = setOption({ onboarded: true }, "followWindow", true);
+  assert.equal(
+    availableKey(saved, { DEEPSEEK_API_KEY: "synthetic" }),
+    "deepseek",
+  );
+  const restored = restoreOptions(JSON.parse(JSON.stringify(saved)), false);
+  assert.equal(
+    availableKey(restored, { OPENROUTER_API_KEY: "synthetic" }),
+    "openrouter",
+  );
+  assert.equal(restored.followWindow, false);
+  assert.equal(restored.onboarded, true);
 });

@@ -70,7 +70,7 @@ const {
   liveModels,
   slots,
 } = require("./providers");
-const { setOption } = require("./options");
+const { restoreOptions, setOption } = require("./options");
 const { checkKey, inspectServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive } = require("./ai");
@@ -2101,7 +2101,7 @@ else
       try {
         const saved = JSON.parse(fs.readFileSync(configPath, "utf8"));
         if (saved && typeof saved === "object")
-          config = waylandOnly ? { language: saved.language } : saved;
+          config = restoreOptions(saved, waylandOnly);
       } catch {
         console.warn("Could not read preferences. Using defaults.");
       }

@@ -22,9 +22,14 @@ const options = {
   setupStep: (value) =>
     typeof value === "string" && /^[a-z]{1,20}$/.test(value),
 };
+function restoreOptions(saved, waylandOnly) {
+  if (waylandOnly) return { language: saved.language };
+  if (!saved.provider) return { ...saved, followWindow: false };
+  return saved;
+}
 function setOption(config, name, value) {
   if (!Object.hasOwn(options, name) || !options[name](value))
     throw Error("That setting couldn’t be changed.");
   return { ...config, [name]: value };
 }
-module.exports = { setOption };
+module.exports = { restoreOptions, setOption };
